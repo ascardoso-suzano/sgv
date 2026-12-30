@@ -952,6 +952,76 @@ button{
     }
 }
 
+
+.photos-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));
+    gap:12px;
+    margin-top:10px;
+}
+.photo-thumb-card{
+    background:#fff;
+    border:1px solid #d5dfe9;
+    border-radius:8px;
+    padding:8px;
+    text-align:center;
+}
+.photo-thumb-card img{
+    width:100%;
+    height:130px;
+    object-fit:cover;
+    border-radius:6px;
+    display:block;
+    margin-bottom:8px;
+    cursor:pointer;
+}
+.photo-counter-badge{
+    display:inline-block;
+    background:#eef4f9;
+    color:#1f4e79;
+    border:1px solid #c9d9e8;
+    border-radius:12px;
+    padding:2px 9px;
+    font-size:11px;
+    font-weight:bold;
+    margin-left:6px;
+}
+.dual-financial-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+    margin-bottom:20px;
+}
+.financial-card-active{
+    background:#eef4f9;
+    border:1px solid #c9d9e8;
+    border-left:4px solid #9b2226;
+    border-radius:10px;
+    padding:16px 20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+}
+.financial-card-history{
+    background:#f4f7fa;
+    border:1px solid #cbd5e1;
+    border-left:4px solid #1f4e79;
+    border-radius:10px;
+    padding:16px 20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+}
+@media(max-width:750px){
+    .dual-financial-grid{
+        grid-template-columns:1fr;
+    }
+}
+
 </style>
 </head>
 <body>
@@ -1068,6 +1138,27 @@ Acompanhar ocorrências pendentes.
 </div>
 </div>
 
+</div>
+
+<div class="dual-financial-grid">
+<div class="financial-card-active">
+<div>
+<div style="font-size:13px; font-weight:bold; color:#9b2226;">Perda Financeira Estimada (Pendentes)</div>
+<div style="font-size:12px; color:#555; margin-top:2px;">Passivo ativo acumulado das ocorrências em aberto</div>
+</div>
+<div id="homePerdaPendentes" style="font-size:24px; font-weight:bold; color:#9b2226;">
+R$ 0,00
+</div>
+</div>
+<div class="financial-card-history">
+<div>
+<div style="font-size:13px; font-weight:bold; color:#1f4e79;">Perdas Históricas (Concluídos)</div>
+<div style="font-size:12px; color:#555; margin-top:2px;">Acumulado dos vazamentos eliminados até o encerramento</div>
+</div>
+<div id="homePerdaHistorica" style="font-size:24px; font-weight:bold; color:#1f4e79;">
+R$ 0,00
+</div>
+</div>
 </div>
 
 <div class="section-card">
@@ -1424,7 +1515,7 @@ placeholder="Descreva alguma informação relevante sobre a ocorrência."></text
 
 <div class="field">
 
-<label>Foto da Ocorrência</label>
+<label>Fotos da Ocorrência (opcional — até 3 fotos)<span id="vazFotoContador" class="photo-counter-badge">0/3</span></label>
 
 <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
     <button
@@ -1455,39 +1546,11 @@ placeholder="Descreva alguma informação relevante sobre a ocorrência."></text
     type="file"
     id="fotoGaleria"
     accept="image/*"
+    multiple
     style="display: none;"
     onchange="mostrarFotoPreview(this)">
 
-<div id="fotoPreview" class="photo-preview">
-
-<img id="imagemPreview" alt="Pré-visualização da foto">
-
-<div class="photo-actions">
-
-<button
-type="button"
-class="btn-secondary"
-onclick="compartilharFoto()">
-Compartilhar foto
-</button>
-
-<button
-type="button"
-class="btn-secondary"
-onclick="baixarFoto()">
-Baixar foto
-</button>
-
-<button
-type="button"
-class="btn-danger"
-onclick="removerFoto()">
-Remover foto
-</button>
-
-</div>
-
-</div>
+<div id="fotoPreview" class="photo-preview"></div>
 
 </div>
 
@@ -1725,6 +1788,14 @@ onclick="limparFiltros()">
 Limpar filtros
 </button>
 
+<button
+type="button"
+class="btn-primary"
+style="background:#fdf2f2; color:#9b2226; border:1px solid #f5c2c7;"
+onclick="buscarPorNotificador('maior_perda')">
+💰 Maior Perda (R$)
+</button>
+
 </div>
 
 </div>
@@ -1767,6 +1838,11 @@ Limpar filtros
 <div class="info-item">
 <div class="info-label">Data/Hora de Abertura</div>
 <div class="info-value" id="consultaDataHora">-</div>
+</div>
+
+<div class="info-item" id="consultaDataRetroativaBox" style="background:#fffbeb; border:1px solid #fde68a;">
+<div class="info-label" style="color:#92400e;">Data retroativa (SAP)</div>
+<div class="info-value" id="consultaDataRetroativa" style="color:#92400e;">Não informada</div>
 </div>
 
 <div class="info-item">
@@ -2077,7 +2153,7 @@ Não
 </select>
 
 <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #e5c07b;">
-<label>Evidência da Conclusão (Foto opcional)</label>
+<label>Evidência da Conclusão (opcional — até 3 fotos)<span id="vazFotoConclusaoContador" class="photo-counter-badge">0/3</span></label>
 <p style="font-size:12px; color:#7a5300; margin:0 0 10px 0;">
 💡 Recomendado: anexe uma foto do vazamento eliminado ou do reparo finalizado para registro de evidência.
 </p>
@@ -2090,13 +2166,8 @@ Não
     </button>
 </div>
 <input type="file" id="fotoConclusaoCamera" accept="image/*" capture="environment" style="display:none;" onchange="mostrarFotoConclusaoPreview(this)">
-<input type="file" id="fotoConclusaoGaleria" accept="image/*" style="display:none;" onchange="mostrarFotoConclusaoPreview(this)">
-<div id="fotoConclusaoPreview" class="photo-preview">
-    <img id="imagemConclusaoPreview" alt="Pré-visualização da evidência">
-    <div class="photo-actions">
-        <button type="button" class="btn-danger" onclick="removerFotoConclusao()">Remover evidência</button>
-    </div>
-</div>
+<input type="file" id="fotoConclusaoGaleria" accept="image/*" multiple style="display:none;" onchange="mostrarFotoConclusaoPreview(this)">
+<div id="fotoConclusaoPreview" class="photo-preview"></div>
 </div>
 
 </div>
@@ -2335,13 +2406,24 @@ Em Execução
 
 </div>
 
-<div class="section-card" style="background:#eef4f9; border-color:#c9d9e8; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+<div class="dual-financial-grid">
+<div class="financial-card-active">
 <div>
-<div style="font-size:13px; font-weight:bold; color:#1f4e79;">Perda Financeira Estimada (Ocorrências Pendentes)</div>
-<div style="font-size:12px; color:#555; margin-top:2px;">Soma acumulada desde a abertura (régua conservadora ou medição técnica)</div>
+<div style="font-size:13px; font-weight:bold; color:#9b2226;">Perda Financeira Estimada (Pendentes)</div>
+<div style="font-size:12px; color:#555; margin-top:2px;">Soma ativa desde a abertura / data retroativa</div>
 </div>
 <div id="manutencaoPerdaTotal" style="font-size:24px; font-weight:bold; color:#9b2226;">
 R$ 0,00
+</div>
+</div>
+<div class="financial-card-history">
+<div>
+<div style="font-size:13px; font-weight:bold; color:#1f4e79;">Perdas Históricas (Concluídos)</div>
+<div style="font-size:12px; color:#555; margin-top:2px;">Total acumulado dos itens concluídos (exclui cancelados)</div>
+</div>
+<div id="manutencaoPerdaHistorica" style="font-size:24px; font-weight:bold; color:#1f4e79;">
+R$ 0,00
+</div>
 </div>
 </div>
 
@@ -2606,6 +2688,12 @@ A alteração de Intensidade atualizará a estimativa financeira instantaneament
 </div>
 
 <div class="field">
+<label for="edicaoDataRetroativa">Data retroativa (SAP) <span style="font-weight:normal; font-size:12px; color:#666;">(opcional — horário fixo 08:00)</span></label>
+<input type="date" id="edicaoDataRetroativa">
+<div style="font-size:11px; color:#666; margin-top:4px;">Quando informada, será usada como referência para o cálculo de tempo e perda financeira.</div>
+</div>
+
+<div class="field">
 <label for="edicaoMatricula">Matrícula (Quem está editando) <span class="required">*</span></label>
 <input type="text" id="edicaoMatricula" placeholder="Digite sua matrícula">
 </div>
@@ -2837,7 +2925,7 @@ Filtrar histórico
 </div>
 
 <div class="field">
-<label>Foto do Ponto</label>
+<label>Fotos do Ponto (opcional — até 3 fotos)<span id="gcFotoContador" class="photo-counter-badge">0/3</span></label>
 <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
     <button type="button" class="btn-primary" style="flex: 1; min-width: 140px; padding: 11px 14px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;" onclick="document.getElementById('gcFotoCamera').click()">
         📷 Tirar Foto (Câmera)
@@ -2848,16 +2936,9 @@ Filtrar histórico
 </div>
 
 <input type="file" id="gcFotoCamera" accept="image/*" capture="environment" style="display: none;" onchange="mostrarFotoPreviewGC(this)">
-<input type="file" id="gcFotoGaleria" accept="image/*" style="display: none;" onchange="mostrarFotoPreviewGC(this)">
+<input type="file" id="gcFotoGaleria" accept="image/*" multiple style="display: none;" onchange="mostrarFotoPreviewGC(this)">
 
-<div id="gcFotoPreview" class="photo-preview">
-<img id="gcImagemPreview" alt="Pré-visualização da foto">
-<div class="photo-actions">
-<button type="button" class="btn-secondary" onclick="compartilharFotoGC()">Compartilhar foto</button>
-<button type="button" class="btn-secondary" onclick="baixarFotoGC()">Baixar foto</button>
-<button type="button" class="btn-danger" onclick="removerFotoGC()">Remover foto</button>
-</div>
-</div>
+<div id="gcFotoPreview" class="photo-preview"></div>
 </div>
 
 <div class="buttons">
@@ -2984,6 +3065,10 @@ Filtrar histórico
 <div class="info-item">
 <div class="info-label">Data/Hora de Abertura</div>
 <div class="info-value" id="gcConsultaDataHora">-</div>
+</div>
+<div class="info-item" id="gcConsultaDataRetroativaBox" style="background:#fffbeb; border:1px solid #fde68a;">
+<div class="info-label" style="color:#92400e;">Data retroativa (SAP)</div>
+<div class="info-value" id="gcConsultaDataRetroativa" style="color:#92400e;">Não informada</div>
 </div>
 <div class="info-item">
 <div class="info-label">Matrícula</div>
@@ -3120,7 +3205,7 @@ Permanece disponível para consulta e auditoria, mas não pode mais receber atua
 </select>
 
 <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #e5c07b;">
-<label>Evidência da Conclusão (Foto opcional)</label>
+<label>Evidência da Conclusão (opcional — até 3 fotos)<span id="gcFotoConclusaoContador" class="photo-counter-badge">0/3</span></label>
 <p style="font-size:12px; color:#7a5300; margin:0 0 10px 0;">
 💡 Recomendado: anexe uma foto da grade fixada ou canaleta regularizada como evidência de conclusão.
 </p>
@@ -3133,13 +3218,8 @@ Permanece disponível para consulta e auditoria, mas não pode mais receber atua
     </button>
 </div>
 <input type="file" id="gcFotoConclusaoCamera" accept="image/*" capture="environment" style="display:none;" onchange="mostrarFotoConclusaoPreviewGC(this)">
-<input type="file" id="gcFotoConclusaoGaleria" accept="image/*" style="display:none;" onchange="mostrarFotoConclusaoPreviewGC(this)">
-<div id="gcFotoConclusaoPreview" class="photo-preview">
-    <img id="gcImagemConclusaoPreview" alt="Pré-visualização da evidência">
-    <div class="photo-actions">
-        <button type="button" class="btn-danger" onclick="removerFotoConclusaoGC()">Remover evidência</button>
-    </div>
-</div>
+<input type="file" id="gcFotoConclusaoGaleria" accept="image/*" multiple style="display:none;" onchange="mostrarFotoConclusaoPreviewGC(this)">
+<div id="gcFotoConclusaoPreview" class="photo-preview"></div>
 </div>
 </div>
 
@@ -3339,6 +3419,12 @@ Use esta opção somente quando o lançamento tiver sido realizado incorretament
 </div>
 
 <div class="field">
+<label for="gcEdicaoDataRetroativa">Data retroativa (SAP) <span style="font-weight:normal; font-size:12px; color:#666;">(opcional — horário fixo 08:00)</span></label>
+<input type="date" id="gcEdicaoDataRetroativa">
+<div style="font-size:11px; color:#666; margin-top:4px;">Quando informada, será usada como referência para o cálculo de dias em aberto no relatório.</div>
+</div>
+
+<div class="field">
 <label for="gcEdicaoMatricula">Matrícula (Quem está editando) <span class="required">*</span></label>
 <input type="text" id="gcEdicaoMatricula" placeholder="Digite sua matrícula">
 </div>
@@ -3369,6 +3455,93 @@ const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey, {
 let ocorrenciaAtual = null;
 let fotoBase64 = null;
 let fotoConclusaoBase64 = null;
+let fotosAberturaVaz = [];
+let fotosConclusaoVaz = [];
+
+// --- HELPER MULTI-FOTOS (ATÉ 3 FOTOS POR CAMPO) ---
+function parsearListaFotos(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.map(normalizarDataUrl).filter(Boolean).slice(0, 3);
+    if (typeof raw === "string") {
+        const limpo = raw.trim();
+        if (!limpo) return [];
+        if (limpo.startsWith("[")) {
+            try {
+                const arr = JSON.parse(limpo);
+                if (Array.isArray(arr)) return arr.map(normalizarDataUrl).filter(Boolean).slice(0, 3);
+            } catch (e) {}
+        }
+        const unica = normalizarDataUrl(limpo);
+        return unica ? [unica] : [];
+    }
+    return [];
+}
+
+function serializarFotos(lista) {
+    if (!lista || lista.length === 0) return null;
+    if (lista.length === 1) return lista[0];
+    return JSON.stringify(lista.slice(0, 3));
+}
+
+function formatarDataRetroativaBR(val) {
+    if (!val) return "Não informada";
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleDateString("pt-BR") + " 08:00";
+}
+
+function extrairDateInput(val) {
+    if (!val) return "";
+    if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}/.test(val)) {
+        return val.slice(0, 10);
+    }
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return "";
+    const ano = d.getFullYear();
+    const mes = String(d.getMonth() + 1).padStart(2, "0");
+    const dia = String(d.getDate()).padStart(2, "0");
+    return `${ano}-${mes}-${dia}`;
+}
+
+function abrirFotoEmTelaCheia(url, titulo) {
+    if (!url) return;
+    const win = window.open("");
+    if (win) win.document.write(`<title>${titulo || 'Foto'}</title><img src="${url}" style="max-width:100%;height:auto;display:block;margin:auto;">`);
+}
+
+function baixarDataUrl(url, nomeArquivo) {
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nomeArquivo || "foto.jpg";
+    a.click();
+}
+
+function renderizarGridFotosConsulta(containerEl, fotos, prefixoTitulo, prefixoArquivo, msgVazia) {
+    if (!containerEl) return;
+    if (!fotos || fotos.length === 0) {
+        containerEl.innerHTML = `<div class="info-item" style="color:#777;">${msgVazia || 'Nenhuma foto anexada.'}</div>`;
+        return;
+    }
+    let html = '<div class="photos-grid">';
+    fotos.forEach((url, idx) => {
+        const safeTitle = `${prefixoTitulo} ${idx + 1}`;
+        const safeFile = `${prefixoArquivo}_${idx + 1}.jpg`;
+        html += `
+            <div class="photo-thumb-card">
+                <img src="${url}" alt="${safeTitle}" onclick="abrirFotoEmTelaCheia(this.src, '${safeTitle}')">
+                <div style="font-size:11px; color:#555; margin-bottom:6px; font-weight:bold;">Foto ${idx + 1}</div>
+                <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" class="btn-secondary" style="font-size:11px; padding:5px 8px;" onclick="abrirFotoEmTelaCheia(this.closest('.photo-thumb-card').querySelector('img').src, '${safeTitle}')">Ampliar</button>
+                    <button type="button" class="btn-secondary" style="font-size:11px; padding:5px 8px;" onclick="baixarDataUrl(this.closest('.photo-thumb-card').querySelector('img').src, '${safeFile}')">Baixar</button>
+                </div>
+            </div>
+        `;
+    });
+    html += '</div>';
+    containerEl.innerHTML = html;
+}
+
 let timerBuscaMatricula = null;
 let resultadosNotificadorCache = [];
 let tabelaCustosDesbloqueada = false;
@@ -3446,7 +3619,8 @@ function calcularPerdaOcorrencia(item) {
     const substancia = item.substancia || "Outro";
     const param = mapaParametrosCustos[substancia] || mapaParametrosCustos["Outro"];
 
-    const inicio = item.data_hora ? new Date(item.data_hora) : new Date();
+    const dataBase = item.data_retroativa || item.data_hora;
+    const inicio = dataBase ? new Date(dataBase) : new Date();
     const statusNorm = (item.status || "Aberto").trim();
     const encerrada = (statusNorm === "Concluído" || statusNorm === "Cancelado");
     const fim = encerrada && item.atualizado_em ? new Date(item.atualizado_em) : new Date();
@@ -3575,6 +3749,7 @@ async function mostrarTela(idTela) {
     }
     if (idTela === 'consulta') {
         await carregarParametrosCustos();
+    await carregarResumo();
         atualizarSubAreasConsulta();
         carregarFiltrosData();
     }
@@ -3922,6 +4097,107 @@ function atualizarLocais() {
 
 // --- GESTÃO DE IMAGENS COM COMPRESSÃO SEGURA ---
 
+
+function comprimirArquivoParaDataUrl(file) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const rawResult = e.target.result;
+            const img = new Image();
+            img.onload = function() {
+                try {
+                    const maxDim = 1200;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement("canvas");
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL("image/jpeg", 0.75));
+                } catch (err) {
+                    resolve(rawResult);
+                }
+            };
+            img.onerror = function() {
+                resolve(rawResult);
+            };
+            img.src = rawResult;
+        };
+        reader.onerror = function() {
+            resolve(null);
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function atualizarContadorFotos(idContador, qtd) {
+    const el = document.getElementById(idContador);
+    if (el) el.textContent = `${qtd}/3`;
+}
+
+function renderizarPreviewMultiFotos(idBox, idContador, lista, fnRemover, prefixoTitulo) {
+    const box = document.getElementById(idBox);
+    atualizarContadorFotos(idContador, lista.length);
+    if (!box) return;
+    if (!lista || lista.length === 0) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    box.style.display = "block";
+    let html = '<div class="photos-grid">';
+    lista.forEach((url, idx) => {
+        const titulo = `${prefixoTitulo} ${idx + 1}`;
+        html += `
+            <div class="photo-thumb-card">
+                <img src="${url}" alt="${titulo}" onclick="abrirFotoEmTelaCheia(this.src, '${titulo}')">
+                <div style="font-size:11px; color:#555; margin-bottom:6px; font-weight:bold;">Foto ${idx + 1} de ${lista.length}</div>
+                <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" class="btn-secondary" style="font-size:11px; padding:5px 8px;" onclick="abrirFotoEmTelaCheia(this.closest('.photo-thumb-card').querySelector('img').src, '${titulo}')">Ampliar</button>
+                    <button type="button" class="btn-danger" style="font-size:11px; padding:5px 8px;" onclick="${fnRemover}(${idx})">Remover</button>
+                </div>
+            </div>
+        `;
+    });
+    html += '</div>';
+    if (lista.length > 1) {
+        html += `<div style="margin-top:8px; text-align:right;"><button type="button" class="btn-secondary" style="font-size:11px; padding:5px 10px;" onclick="${fnRemover}(-1)">Remover todas</button></div>`;
+    }
+    box.innerHTML = html;
+}
+
+async function adicionarFotosNoArray(input, lista, idBox, idContador, fnRemover, prefixoTitulo, syncLegacyFn) {
+    if (!input || !input.files || input.files.length === 0) return;
+    const espacoRestante = 3 - lista.length;
+    if (espacoRestante <= 0) {
+        alert("Limite máximo de 3 fotos já atingido. Remova uma foto para adicionar outra.");
+        input.value = "";
+        return;
+    }
+    const arquivos = Array.from(input.files);
+    if (arquivos.length > espacoRestante) {
+        alert(`Você pode adicionar mais ${espacoRestante} foto(s) (limite máximo de 3). Apenas as primeiras ${espacoRestante} serão adicionadas.`);
+    }
+    const selecionar = arquivos.slice(0, espacoRestante);
+    for (const file of selecionar) {
+        const dataUrl = await comprimirArquivoParaDataUrl(file);
+        if (dataUrl) lista.push(dataUrl);
+    }
+    input.value = "";
+    if (syncLegacyFn) syncLegacyFn();
+    renderizarPreviewMultiFotos(idBox, idContador, lista, fnRemover, prefixoTitulo);
+}
+
 function comprimirImagemArquivo(input, callback) {
     if (!input || !input.files || !input.files[0]) return;
     const file = input.files[0];
@@ -3962,8 +4238,9 @@ function comprimirImagemArquivo(input, callback) {
 }
 
 function calcularDiasEmAberto(item) {
-    if (!item || !item.data_hora) return 0;
-    const inicio = new Date(item.data_hora);
+    const dataBase = item ? (item.data_retroativa || item.data_hora) : null;
+    if (!dataBase) return 0;
+    const inicio = new Date(dataBase);
     const st = (item.status || "Aberto").trim();
     const encerrada = (st === "Concluído" || st === "Cancelado");
     const fim = (encerrada && item.atualizado_em) ? new Date(item.atualizado_em) : new Date();
@@ -3972,20 +4249,21 @@ function calcularDiasEmAberto(item) {
 }
 
 function mostrarFotoConclusaoPreview(input) {
-    comprimirImagemArquivo(input, (dataUrl) => {
-        fotoConclusaoBase64 = dataUrl;
-        const img = document.getElementById("imagemConclusaoPreview");
-        const box = document.getElementById("fotoConclusaoPreview");
-        if (img) img.src = fotoConclusaoBase64;
-        if (box) box.style.display = "block";
+    adicionarFotosNoArray(input, fotosConclusaoVaz, "fotoConclusaoPreview", "vazFotoConclusaoContador", "removerFotoConclusao", "Evidência da Conclusão", () => {
+        fotoConclusaoBase64 = serializarFotos(fotosConclusaoVaz);
     });
 }
 
-function removerFotoConclusao() {
+function removerFotoConclusao(idx) {
     const c = document.getElementById("fotoConclusaoCamera"); if (c) c.value = "";
     const g = document.getElementById("fotoConclusaoGaleria"); if (g) g.value = "";
-    fotoConclusaoBase64 = null;
-    const box = document.getElementById("fotoConclusaoPreview"); if (box) box.style.display = "none";
+    if (typeof idx === "number" && idx >= 0) {
+        fotosConclusaoVaz.splice(idx, 1);
+    } else {
+        fotosConclusaoVaz = [];
+    }
+    fotoConclusaoBase64 = serializarFotos(fotosConclusaoVaz);
+    renderizarPreviewMultiFotos("fotoConclusaoPreview", "vazFotoConclusaoContador", fotosConclusaoVaz, "removerFotoConclusao", "Evidência da Conclusão");
 }
 
 function verEvidenciaConclusaoVaz() {
@@ -4005,20 +4283,21 @@ function baixarEvidenciaConclusaoVaz() {
 }
 
 function mostrarFotoConclusaoPreviewGC(input) {
-    comprimirImagemArquivo(input, (dataUrl) => {
-        fotoConclusaoBase64GC = dataUrl;
-        const img = document.getElementById("gcImagemConclusaoPreview");
-        const box = document.getElementById("gcFotoConclusaoPreview");
-        if (img) img.src = fotoConclusaoBase64GC;
-        if (box) box.style.display = "block";
+    adicionarFotosNoArray(input, fotosConclusaoGC, "gcFotoConclusaoPreview", "gcFotoConclusaoContador", "removerFotoConclusaoGC", "Evidência da Conclusão", () => {
+        fotoConclusaoBase64GC = serializarFotos(fotosConclusaoGC);
     });
 }
 
-function removerFotoConclusaoGC() {
+function removerFotoConclusaoGC(idx) {
     const c = document.getElementById("gcFotoConclusaoCamera"); if (c) c.value = "";
     const g = document.getElementById("gcFotoConclusaoGaleria"); if (g) g.value = "";
-    fotoConclusaoBase64GC = null;
-    const box = document.getElementById("gcFotoConclusaoPreview"); if (box) box.style.display = "none";
+    if (typeof idx === "number" && idx >= 0) {
+        fotosConclusaoGC.splice(idx, 1);
+    } else {
+        fotosConclusaoGC = [];
+    }
+    fotoConclusaoBase64GC = serializarFotos(fotosConclusaoGC);
+    renderizarPreviewMultiFotos("gcFotoConclusaoPreview", "gcFotoConclusaoContador", fotosConclusaoGC, "removerFotoConclusaoGC", "Evidência da Conclusão");
 }
 
 function verEvidenciaConclusaoGC() {
@@ -4038,60 +4317,23 @@ function baixarEvidenciaConclusaoGC() {
 }
 
 function mostrarFotoPreview(input) {
-    const previewBox = document.getElementById("fotoPreview");
-    const imgPreview = document.getElementById("imagemPreview");
-    if (!input || !input.files || !input.files[0]) return;
-
-    const file = input.files[0];
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const rawResult = e.target.result;
-        const img = new Image();
-        img.onload = function() {
-            try {
-                // Comprime fotos pesadas para evitar lentidão e travamento no Android
-                const maxDim = 1200;
-                let w = img.width;
-                let h = img.height;
-                if (w > maxDim || h > maxDim) {
-                    if (w > h) {
-                        h = Math.round((h * maxDim) / w);
-                        w = maxDim;
-                    } else {
-                        w = Math.round((w * maxDim) / h);
-                        h = maxDim;
-                    }
-                }
-                const canvas = document.createElement("canvas");
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, w, h);
-                fotoBase64 = canvas.toDataURL("image/jpeg", 0.75);
-            } catch (err) {
-                fotoBase64 = rawResult;
-            }
-            if (imgPreview) imgPreview.src = fotoBase64;
-            if (previewBox) previewBox.style.display = "block";
-        };
-        img.onerror = function() {
-            fotoBase64 = rawResult;
-            if (imgPreview) imgPreview.src = fotoBase64;
-            if (previewBox) previewBox.style.display = "block";
-        };
-        img.src = rawResult;
-    };
-    reader.readAsDataURL(file);
+    adicionarFotosNoArray(input, fotosAberturaVaz, "fotoPreview", "vazFotoContador", "removerFoto", "Foto da Ocorrência", () => {
+        fotoBase64 = serializarFotos(fotosAberturaVaz);
+    });
 }
 
-function removerFoto() {
+function removerFoto(idx) {
     const fotoCam = document.getElementById("fotoCamera");
     if (fotoCam) fotoCam.value = "";
     const fotoGal = document.getElementById("fotoGaleria");
     if (fotoGal) fotoGal.value = "";
-    fotoBase64 = null;
-    const previewBox = document.getElementById("fotoPreview");
-    if (previewBox) previewBox.style.display = "none";
+    if (typeof idx === "number" && idx >= 0) {
+        fotosAberturaVaz.splice(idx, 1);
+    } else {
+        fotosAberturaVaz = [];
+    }
+    fotoBase64 = serializarFotos(fotosAberturaVaz);
+    renderizarPreviewMultiFotos("fotoPreview", "vazFotoContador", fotosAberturaVaz, "removerFoto", "Foto da Ocorrência");
 }
 
 function compartilharFoto() {
@@ -4292,7 +4534,7 @@ function atualizarSubAreasConsulta() {
     }
 }
 
-async function buscarPorNotificador() {
+async function buscarPorNotificador(ordenacao = 'recentes') {
     const matricula = document.getElementById("filtroMatricula").value.trim();
     const nome = document.getElementById("filtroNome").value.trim();
     const setor = document.getElementById("filtroConsultaArea") ? document.getElementById("filtroConsultaArea").value : "";
@@ -4351,9 +4593,13 @@ async function buscarPorNotificador() {
         return;
     }
 
+    if (ordenacao === "maior_perda") {
+        resultados.sort((a, b) => calcularPerdaOcorrencia(b).perdaTotal - calcularPerdaOcorrencia(a).perdaTotal);
+    }
+
     resultadosNotificadorCache = resultados;
     boxResultados.classList.remove("hidden");
-    qtdResultados.textContent = `${resultados.length} ocorrência(s) encontrada(s):`;
+    qtdResultados.textContent = `${resultados.length} ocorrência(s) encontrada(s)${ordenacao === 'maior_perda' ? ' — ordenadas por Maior Perda Estimada (R$)' : ''}:`;
 
     resultados.forEach(item => {
         const dataFormatada = item.data_hora ? new Date(item.data_hora).toLocaleString("pt-BR") : "-";
@@ -4416,6 +4662,8 @@ function preencherDadosConsulta(dados) {
     ocorrenciaAtual = dados;
     document.getElementById("consultaNumero").textContent = dados.numero || "-";
     document.getElementById("consultaDataHora").textContent = dados.data_hora ? new Date(dados.data_hora).toLocaleString("pt-BR") : "-";
+    const elDRConsVaz = document.getElementById("consultaDataRetroativa");
+    if (elDRConsVaz) elDRConsVaz.textContent = formatarDataRetroativaBR(dados.data_retroativa);
     document.getElementById("consultaMatricula").textContent = dados.matricula || "-";
     document.getElementById("consultaNome").textContent = dados.nome || "-";
     document.getElementById("consultaEmpresa").textContent = dados.empresa === "Parceiro" && dados.nome_empresa ? `${dados.empresa} (${dados.nome_empresa})` : (dados.empresa || "-");
@@ -4480,26 +4728,30 @@ function preencherDadosConsulta(dados) {
 
     if (boxFoto) {
         boxFoto.classList.remove("hidden");
-        const fotoValida = normalizarDataUrl(dados.foto || dados.foto_base64);
-        if (fotoValida) {
-            if (imgFoto) { imgFoto.src = fotoValida; imgFoto.style.display = "block"; }
-            if (avisoSemFoto) avisoSemFoto.style.display = "none";
-            if (botoesFoto) botoesFoto.style.display = "flex";
-        } else {
-            if (imgFoto) { imgFoto.src = ""; imgFoto.style.display = "none"; }
-            if (avisoSemFoto) avisoSemFoto.style.display = "block";
-            if (botoesFoto) botoesFoto.style.display = "none";
+        const listaAbertura = parsearListaFotos(dados.foto || dados.foto_base64);
+        if (imgFoto) imgFoto.style.display = "none";
+        if (botoesFoto) botoesFoto.style.display = "none";
+        if (avisoSemFoto) {
+            avisoSemFoto.style.display = "block";
+            renderizarGridFotosConsulta(avisoSemFoto, listaAbertura, "Foto da Ocorrência", `ocorrencia_${dados.numero || 'vaz'}`, "Nenhuma foto anexada na abertura.");
         }
 
         const boxConc = document.getElementById("consultaFotoConclusaoBox");
         const imgConc = document.getElementById("consultaFotoConclusao");
         const botConc = document.getElementById("consultaFotoConclusaoBotoes");
-        const fotoConcValida = normalizarDataUrl(dados.foto_conclusao);
+        const listaConc = parsearListaFotos(dados.foto_conclusao);
         if (boxConc) {
-            if (fotoConcValida) {
+            if (listaConc.length > 0) {
                 boxConc.classList.remove("hidden");
-                if (imgConc) { imgConc.src = fotoConcValida; imgConc.style.display = "block"; }
-                if (botConc) botConc.style.display = "flex";
+                if (imgConc) imgConc.style.display = "none";
+                if (botConc) botConc.style.display = "none";
+                let gridConc = document.getElementById("consultaFotoConclusaoGrid");
+                if (!gridConc) {
+                    gridConc = document.createElement("div");
+                    gridConc.id = "consultaFotoConclusaoGrid";
+                    boxConc.appendChild(gridConc);
+                }
+                renderizarGridFotosConsulta(gridConc, listaConc, "Evidência da Conclusão", `evidencia_conclusao_${dados.numero || 'vaz'}`, "");
             } else {
                 boxConc.classList.add("hidden");
                 if (imgConc) { imgConc.src = ""; imgConc.style.display = "none"; }
@@ -4825,7 +5077,7 @@ async function carregarResumo() {
 
         const { data, error } = await supabaseClient
             .from("ocorrencias")
-            .select("area, local_vazamento, status, data_hora");
+            .select("*");
 
         if (error) {
             console.error("Erro ao carregar resumo:", error);
@@ -4934,6 +5186,22 @@ async function carregarResumo() {
         `;
         tbody.appendChild(rowTotal);
 
+        // Atualizar cards financeiros na tela inicial do SGV
+        let perdaPendHome = 0;
+        let perdaHistHome = 0;
+        (data || []).forEach(it => {
+            const st = (it.status || "Aberto").trim();
+            if (st === "Concluído") {
+                perdaHistHome += calcularPerdaOcorrencia(it).perdaTotal;
+            } else if (st !== "Cancelado") {
+                perdaPendHome += calcularPerdaOcorrencia(it).perdaTotal;
+            }
+        });
+        const elHomePend = document.getElementById("homePerdaPendentes");
+        const elHomeHist = document.getElementById("homePerdaHistorica");
+        if (elHomePend) elHomePend.textContent = formatarMoedaBRL(perdaPendHome);
+        if (elHomeHist) elHomeHist.textContent = formatarMoedaBRL(perdaHistHome);
+
         const spanAtualizacao = document.getElementById("ultimaAtualizacao");
         if (spanAtualizacao) {
             spanAtualizacao.textContent = new Date().toLocaleString("pt-BR");
@@ -4999,13 +5267,15 @@ function atualizarContadoresManutencao(lista) {
     let programados = 0;
     let emExecucao = 0;
     let perdaPendentesTotal = 0;
+    let perdaHistoricaTotal = 0;
 
     lista.forEach(item => {
         const st = (item.status || "Aberto").trim();
-        if (st !== "Concluído" && st !== "Cancelado") {
+        if (st === "Concluído") {
+            perdaHistoricaTotal += calcularPerdaOcorrencia(item).perdaTotal;
+        } else if (st !== "Cancelado") {
             pendentes++;
-            const calc = calcularPerdaOcorrencia(item);
-            perdaPendentesTotal += calc.perdaTotal;
+            perdaPendentesTotal += calcularPerdaOcorrencia(item).perdaTotal;
         }
         if (st === "Em Análise") emAnalise++;
         if (st === "Programado") programados++;
@@ -5017,12 +5287,14 @@ function atualizarContadoresManutencao(lista) {
     const elProg = document.getElementById("manutencaoProgramado");
     const elExec = document.getElementById("manutencaoEmExecucao");
     const elPerda = document.getElementById("manutencaoPerdaTotal");
+    const elPerdaHist = document.getElementById("manutencaoPerdaHistorica");
 
     if (elPend) elPend.textContent = pendentes;
     if (elAnal) elAnal.textContent = emAnalise;
     if (elProg) elProg.textContent = programados;
     if (elExec) elExec.textContent = emExecucao;
     if (elPerda) elPerda.textContent = formatarMoedaBRL(perdaPendentesTotal);
+    if (elPerdaHist) elPerdaHist.textContent = formatarMoedaBRL(perdaHistoricaTotal);
 }
 
 function renderizarListaManutencao() {
@@ -5353,6 +5625,7 @@ async function exportarParaExcel() {
         const dadosFormatados = data.map(item => ({
             "Número": item.numero || "",
             "Data/Hora de Registro": item.data_hora ? new Date(item.data_hora).toLocaleString("pt-BR") : "",
+            "Data retroativa (SAP)": item.data_retroativa ? formatarDataRetroativaBR(item.data_retroativa) : "",
             "Matrícula": item.matricula || "",
             "Nome do Colaborador": item.nome || "",
             "Empresa": item.empresa || "",
@@ -5427,6 +5700,8 @@ function abrirModalEdicaoOcorrencia() {
     document.getElementById("edicaoCondicao").value = ocorrenciaAtual.condicao_intervencao || "Não informado";
     document.getElementById("edicaoNota").value = ocorrenciaAtual.nota_manutencao || "";
     document.getElementById("edicaoDna").value = ocorrenciaAtual.dna || "";
+    const elDR = document.getElementById("edicaoDataRetroativa");
+    if (elDR) elDR.value = extrairDateInput(ocorrenciaAtual.data_retroativa);
     document.getElementById("edicaoMatricula").value = "";
 
     document.getElementById("modalEdicaoOcorrencia").classList.remove("hidden");
@@ -5443,11 +5718,22 @@ async function salvarEdicaoOcorrencia() {
     const nCondicao = document.getElementById("edicaoCondicao").value;
     const nNota = document.getElementById("edicaoNota").value.trim();
     const nDna = document.getElementById("edicaoDna").value.trim();
+    const nDataRetroStr = document.getElementById("edicaoDataRetroativa") ? document.getElementById("edicaoDataRetroativa").value.trim() : "";
     const matricula = document.getElementById("edicaoMatricula").value.trim();
 
     if (!matricula) {
         alert("Por favor, informe a matrícula de quem está realizando a alteração.");
         return;
+    }
+
+    let nDataRetroIso = null;
+    if (nDataRetroStr) {
+        const dtTeste = new Date(`${nDataRetroStr}T08:00:00`);
+        if (dtTeste > new Date()) {
+            alert("A Data retroativa (SAP) não pode ser uma data no futuro.");
+            return;
+        }
+        nDataRetroIso = dtTeste.toISOString();
     }
 
     const btn = document.getElementById("btnSalvarEdicao");
@@ -5461,6 +5747,7 @@ async function salvarEdicaoOcorrencia() {
         let textoHistorico = `[${dataHoraFormatada} - Edição (${matricula})]: Dados atualizados - Intensidade: ${nIntensidade}, Condição: ${nCondicao}`;
         if (nNota) textoHistorico += `, Nota: ${nNota}`;
         if (nDna) textoHistorico += `, DNA: ${nDna}`;
+        if (nDataRetroIso) textoHistorico += `, Data retroativa (SAP): ${formatarDataRetroativaBR(nDataRetroIso)}`;
 
         const obsAtual = (ocorrenciaAtual.observacao && ocorrenciaAtual.observacao !== "-" && ocorrenciaAtual.observacao !== "Nenhuma observação registrada.")
             ? ocorrenciaAtual.observacao.trim()
@@ -5472,6 +5759,7 @@ async function salvarEdicaoOcorrencia() {
             condicao_intervencao: nCondicao,
             nota_manutencao: nNota || null,
             dna: nDna || null,
+            data_retroativa: nDataRetroIso,
             observacao: novaObservacao,
             atualizado_em: agoraIso
         };
@@ -5501,7 +5789,10 @@ async function salvarEdicaoOcorrencia() {
         ocorrenciaAtual.condicao_intervencao = nCondicao;
         ocorrenciaAtual.nota_manutencao = nNota || null;
         ocorrenciaAtual.dna = nDna || null;
+        ocorrenciaAtual.data_retroativa = nDataRetroIso;
         ocorrenciaAtual.observacao = novaObservacao;
+        const elDRCons = document.getElementById("consultaDataRetroativa");
+        if (elDRCons) elDRCons.textContent = formatarDataRetroativaBR(nDataRetroIso);
         ocorrenciaAtual.atualizado_em = agoraIso;
 
         document.getElementById("consultaIntensidade").textContent = nIntensidade;
@@ -5546,6 +5837,8 @@ let moduloAtivo = "portal";
 let ocorrenciaAtualGC = null;
 let fotoBase64GC = null;
 let fotoConclusaoBase64GC = null;
+let fotosAberturaGC = [];
+let fotosConclusaoGC = [];
 let timerBuscaMatriculaGC = null;
 let resultadosNotificadorCacheGC = [];
 let todasOcorrenciasManutencaoGC = [];
@@ -5804,47 +6097,21 @@ function atualizarLocaisGC() {
 
 // Fotos Grades e Canaletas
 function mostrarFotoPreviewGC(input) {
-    const previewBox = document.getElementById("gcFotoPreview");
-    const imgPreview = document.getElementById("gcImagemPreview");
-    if (!input || !input.files || !input.files[0]) return;
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const rawResult = e.target.result;
-        const img = new Image();
-        img.onload = function() {
-            try {
-                const maxDim = 1200;
-                let w = img.width, h = img.height;
-                if (w > maxDim || h > maxDim) {
-                    if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-                    else { w = Math.round((w * maxDim) / h); h = maxDim; }
-                }
-                const canvas = document.createElement("canvas");
-                canvas.width = w; canvas.height = h;
-                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                fotoBase64GC = canvas.toDataURL("image/jpeg", 0.75);
-            } catch (err) {
-                fotoBase64GC = rawResult;
-            }
-            if (imgPreview) imgPreview.src = fotoBase64GC;
-            if (previewBox) previewBox.style.display = "block";
-        };
-        img.onerror = function() {
-            fotoBase64GC = rawResult;
-            if (imgPreview) imgPreview.src = fotoBase64GC;
-            if (previewBox) previewBox.style.display = "block";
-        };
-        img.src = rawResult;
-    };
-    reader.readAsDataURL(input.files[0]);
+    adicionarFotosNoArray(input, fotosAberturaGC, "gcFotoPreview", "gcFotoContador", "removerFotoGC", "Foto do Ponto", () => {
+        fotoBase64GC = serializarFotos(fotosAberturaGC);
+    });
 }
 
-function removerFotoGC() {
+function removerFotoGC(idx) {
     const c = document.getElementById("gcFotoCamera"); if (c) c.value = "";
     const g = document.getElementById("gcFotoGaleria"); if (g) g.value = "";
-    fotoBase64GC = null;
-    const p = document.getElementById("gcFotoPreview"); if (p) p.style.display = "none";
+    if (typeof idx === "number" && idx >= 0) {
+        fotosAberturaGC.splice(idx, 1);
+    } else {
+        fotosAberturaGC = [];
+    }
+    fotoBase64GC = serializarFotos(fotosAberturaGC);
+    renderizarPreviewMultiFotos("gcFotoPreview", "gcFotoContador", fotosAberturaGC, "removerFotoGC", "Foto do Ponto");
 }
 
 function compartilharFotoGC() {
@@ -6100,6 +6367,8 @@ function preencherDadosConsultaGC(dados) {
     ocorrenciaAtualGC = dados;
     document.getElementById("gcConsultaNumero").textContent = formatarNumeroGC(dados.numero);
     document.getElementById("gcConsultaDataHora").textContent = dados.data_hora ? new Date(dados.data_hora).toLocaleString("pt-BR") : "-";
+    const elDRConsGC = document.getElementById("gcConsultaDataRetroativa");
+    if (elDRConsGC) elDRConsGC.textContent = formatarDataRetroativaBR(dados.data_retroativa);
     document.getElementById("gcConsultaMatricula").textContent = dados.matricula || "-";
     document.getElementById("gcConsultaNome").textContent = dados.nome || "-";
     document.getElementById("gcConsultaEmpresa").textContent = dados.empresa === "Parceiro" && dados.nome_empresa ? `${dados.empresa} (${dados.nome_empresa})` : (dados.empresa || "-");
@@ -6139,26 +6408,30 @@ function preencherDadosConsultaGC(dados) {
 
     if (boxFoto) {
         boxFoto.classList.remove("hidden");
-        const fotoValida = normalizarDataUrl(dados.foto);
-        if (fotoValida) {
-            if (imgFoto) { imgFoto.src = fotoValida; imgFoto.style.display = "block"; }
-            if (avisoSemFoto) avisoSemFoto.style.display = "none";
-            if (botoesFoto) botoesFoto.style.display = "flex";
-        } else {
-            if (imgFoto) { imgFoto.src = ""; imgFoto.style.display = "none"; }
-            if (avisoSemFoto) avisoSemFoto.style.display = "block";
-            if (botoesFoto) botoesFoto.style.display = "none";
+        const listaAberturaGC = parsearListaFotos(dados.foto);
+        if (imgFoto) imgFoto.style.display = "none";
+        if (botoesFoto) botoesFoto.style.display = "none";
+        if (avisoSemFoto) {
+            avisoSemFoto.style.display = "block";
+            renderizarGridFotosConsulta(avisoSemFoto, listaAberturaGC, "Foto do Ponto", `ponto_${formatarNumeroGC(dados.numero)}`, "Nenhuma foto anexada na abertura.");
         }
 
         const boxConcGC = document.getElementById("gcConsultaFotoConclusaoBox");
         const imgConcGC = document.getElementById("gcConsultaFotoConclusao");
         const botConcGC = document.getElementById("gcConsultaFotoConclusaoBotoes");
-        const fotoConcGCValida = normalizarDataUrl(dados.foto_conclusao);
+        const listaConcGC = parsearListaFotos(dados.foto_conclusao);
         if (boxConcGC) {
-            if (fotoConcGCValida) {
+            if (listaConcGC.length > 0) {
                 boxConcGC.classList.remove("hidden");
-                if (imgConcGC) { imgConcGC.src = fotoConcGCValida; imgConcGC.style.display = "block"; }
-                if (botConcGC) botConcGC.style.display = "flex";
+                if (imgConcGC) imgConcGC.style.display = "none";
+                if (botConcGC) botConcGC.style.display = "none";
+                let gridConcGC = document.getElementById("gcConsultaFotoConclusaoGrid");
+                if (!gridConcGC) {
+                    gridConcGC = document.createElement("div");
+                    gridConcGC.id = "gcConsultaFotoConclusaoGrid";
+                    boxConcGC.appendChild(gridConcGC);
+                }
+                renderizarGridFotosConsulta(gridConcGC, listaConcGC, "Evidência da Conclusão", `evidencia_${formatarNumeroGC(dados.numero)}`, "");
             } else {
                 boxConcGC.classList.add("hidden");
                 if (imgConcGC) { imgConcGC.src = ""; imgConcGC.style.display = "none"; }
@@ -6328,6 +6601,8 @@ function abrirModalEdicaoGC() {
     document.getElementById("gcEdicaoIsolado").value = ocorrenciaAtualGC.area_isolada || "Não";
     document.getElementById("gcEdicaoNota").value = ocorrenciaAtualGC.nota_manutencao || "";
     document.getElementById("gcEdicaoDna").value = ocorrenciaAtualGC.dna || "";
+    const elDRGC = document.getElementById("gcEdicaoDataRetroativa");
+    if (elDRGC) elDRGC.value = extrairDateInput(ocorrenciaAtualGC.data_retroativa);
     document.getElementById("gcEdicaoMatricula").value = "";
     document.getElementById("gcModalEdicao").classList.remove("hidden");
 }
@@ -6342,6 +6617,7 @@ async function salvarEdicaoGC() {
     const iso = document.getElementById("gcEdicaoIsolado").value;
     const nota = document.getElementById("gcEdicaoNota").value.trim();
     const dnaVal = document.getElementById("gcEdicaoDna").value.trim();
+    const nDataRetroStr = document.getElementById("gcEdicaoDataRetroativa") ? document.getElementById("gcEdicaoDataRetroativa").value.trim() : "";
     const mat = document.getElementById("gcEdicaoMatricula").value.trim();
 
     if (!mat) {
@@ -6349,11 +6625,22 @@ async function salvarEdicaoGC() {
         return;
     }
 
+    let nDataRetroIso = null;
+    if (nDataRetroStr) {
+        const dtTeste = new Date(`${nDataRetroStr}T08:00:00`);
+        if (dtTeste > new Date()) {
+            alert("A Data retroativa (SAP) não pode ser uma data no futuro.");
+            return;
+        }
+        nDataRetroIso = dtTeste.toISOString();
+    }
+
     const agoraIso = new Date().toISOString();
     const dataHoraFormatada = new Date().toLocaleString("pt-BR");
     let hist = `[${dataHoraFormatada} - Edição (${mat})]: Criticidade: ${crit}, Isolado: ${iso}`;
     if (nota) hist += `, Nota: ${nota}`;
     if (dnaVal) hist += `, DNA: ${dnaVal}`;
+    if (nDataRetroIso) hist += `, Data retroativa (SAP): ${formatarDataRetroativaBR(nDataRetroIso)}`;
 
     const obsAtual = (ocorrenciaAtualGC.observacao && ocorrenciaAtualGC.observacao !== "-") ? ocorrenciaAtualGC.observacao.trim() : "";
     const novaObs = obsAtual ? `${obsAtual}\n\n${hist}` : hist;
@@ -6363,6 +6650,7 @@ async function salvarEdicaoGC() {
         area_isolada: iso,
         nota_manutencao: nota || null,
         dna: dnaVal || null,
+        data_retroativa: nDataRetroIso,
         observacao: novaObs,
         atualizado_em: agoraIso
     };
@@ -6610,6 +6898,7 @@ async function exportarParaExcelGC() {
     const formatados = data.map(item => ({
         "Número": formatarNumeroGC(item.numero),
         "Data/Hora": item.data_hora ? new Date(item.data_hora).toLocaleString("pt-BR") : "",
+        "Data retroativa (SAP)": item.data_retroativa ? formatarDataRetroativaBR(item.data_retroativa) : "",
         "Matrícula": item.matricula || "",
         "Notificador": item.nome || "",
         "Empresa": item.empresa || "",
