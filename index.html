@@ -1772,6 +1772,20 @@ Todos os anos
 
 </div>
 
+<div class="field">
+
+<label for="filtroStatusConsulta">
+Status
+</label>
+
+<select id="filtroStatusConsulta">
+
+<option value="">Todos os status</option>
+
+</select>
+
+</div>
+
 <div class="buttons">
 
 <button
@@ -3031,6 +3045,13 @@ Filtrar histórico
 </div>
 </div>
 
+<div class="field">
+<label for="gcFiltroStatusConsulta">Status</label>
+<select id="gcFiltroStatusConsulta">
+<option value="">Todos os status</option>
+</select>
+</div>
+
 <div class="buttons">
 <button type="button" class="btn-primary" onclick="buscarPorNotificadorGC()">Pesquisar</button>
 <button type="button" class="btn-secondary" onclick="limparFiltrosGC()">Limpar filtros</button>
@@ -3490,6 +3511,49 @@ function formatarDataRetroativaBR(val) {
     return d.toLocaleDateString("pt-BR") + " 08:00";
 }
 
+
+function classeStatusBadge(status) {
+    const s = (status || "Aberto")
+        .toString()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+    if (s.includes("analise")) return "analise";
+    if (s.includes("programado")) return "programado";
+    if (s.includes("execucao")) return "execucao";
+    if (s.includes("concluido")) return "concluido";
+    if (s.includes("cancelado")) return "cancelado";
+    return "aberto";
+}
+
+function popularSelectStatusDinamico(selectEl, listaRegistros) {
+    if (!selectEl) return;
+    const ordemFluxo = ["Aberto", "Em Análise", "Programado", "Em Execução", "Concluído", "Cancelado"];
+    const encontrados = new Set();
+    (listaRegistros || []).forEach(item => {
+        const st = (item.status || "Aberto").trim();
+        if (st) encontrados.add(st);
+    });
+    const ordenados = Array.from(encontrados).sort((a, b) => {
+        const ia = ordemFluxo.indexOf(a);
+        const ib = ordemFluxo.indexOf(b);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b);
+    });
+    const valorAtual = selectEl.value;
+    selectEl.innerHTML = '<option value="">Todos os status</option>';
+    ordenados.forEach(st => {
+        const opt = document.createElement("option");
+        opt.value = st;
+        opt.textContent = st;
+        if (valorAtual === st) opt.selected = true;
+        selectEl.appendChild(opt);
+    });
+}
+
 function extrairDateInput(val) {
     if (!val) return "";
     if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}/.test(val)) {
@@ -3886,7 +3950,7 @@ function limparTelaConsulta() {
 async function carregarFiltrosData() {
     const { data, error } = await supabaseClient
         .from("ocorrencias")
-        .select("data_hora");
+        .select("data_hora, status");
 
     if (error || !data) return;
 
@@ -3904,6 +3968,8 @@ async function carregarFiltrosData() {
             mesesPorAno[ano].add(mes);
         }
     });
+
+    popularSelectStatusDinamico(document.getElementById("filtroStatusConsulta"), data);
 
     const nomesMeses = [
         "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -4541,6 +4607,7 @@ async function buscarPorNotificador(ordenacao = 'recentes') {
     const local = document.getElementById("filtroConsultaLocal") ? document.getElementById("filtroConsultaLocal").value : "";
     const mes = document.getElementById("filtroMes").value;
     const ano = document.getElementById("filtroAno").value;
+    const statusFiltro = document.getElementById("filtroStatusConsulta") ? document.getElementById("filtroStatusConsulta").value : "";
 
     let query = supabaseClient.from("ocorrencias").select("*");
 
@@ -4555,6 +4622,9 @@ async function buscarPorNotificador(ordenacao = 'recentes') {
     }
     if (local) {
         query = query.eq("local_vazamento", local);
+    }
+    if (statusFiltro) {
+        query = query.eq("status", statusFiltro);
     }
 
     const { data, error } = await query.order("data_hora", { ascending: false });
@@ -4609,7 +4679,7 @@ async function buscarPorNotificador(ordenacao = 'recentes') {
         div.innerHTML = `
             <div class="result-header">
                 <span class="result-number">#${item.numero}</span>
-                <span class="status status-${(item.status || 'aberto').toLowerCase().replace(' ', '')}">${item.status || 'Aberto'}</span>
+                <span class="status status-${classeStatusBadge(item.status)}">${item.status || 'Aberto'}</span>
             </div>
             <div class="result-details">
                 <div><strong>Data:</strong> ${dataFormatada}</div>
@@ -4783,6 +4853,7 @@ function limparFiltros() {
     atualizarSubAreasConsulta();
     document.getElementById("filtroMes").value = "";
     document.getElementById("filtroAno").value = "";
+    const fSt = document.getElementById("filtroStatusConsulta"); if (fSt) fSt.value = "";
 }
 
 
@@ -5347,7 +5418,7 @@ function renderizarListaManutencao() {
 
     filtradas.forEach(item => {
         const dataFormatada = item.data_hora ? new Date(item.data_hora).toLocaleString("pt-BR") : "-";
-        const statusClasse = (item.status || "aberto").toLowerCase().replace(/\s+/g, "");
+        const statusClasse = classeStatusBadge(item.status);
         const calc = calcularPerdaOcorrencia(item);
         const div = document.createElement("div");
         div.className = "maintenance-item";
@@ -6298,6 +6369,7 @@ async function buscarPorNotificadorGC() {
     const local = document.getElementById("gcFiltroConsultaLocal").value;
     const mes = document.getElementById("gcFiltroMes").value;
     const ano = document.getElementById("gcFiltroAno").value;
+    const statusFiltro = document.getElementById("gcFiltroStatusConsulta") ? document.getElementById("gcFiltroStatusConsulta").value : "";
 
     const { data } = await listarRegistrosGC();
     let resultados = data || [];
@@ -6308,6 +6380,7 @@ async function buscarPorNotificadorGC() {
     if (local) resultados = resultados.filter(i => (i.local_vazamento || "") === local);
     if (ano) resultados = resultados.filter(i => i.data_hora && new Date(i.data_hora).getFullYear().toString() === ano);
     if (mes) resultados = resultados.filter(i => i.data_hora && (new Date(i.data_hora).getMonth() + 1).toString() === mes);
+    if (statusFiltro) resultados = resultados.filter(i => (i.status || "Aberto").trim() === statusFiltro);
 
     const boxResultados = document.getElementById("gcResultadosNotificador");
     const containerLista = document.getElementById("gcListaResultados");
@@ -6333,7 +6406,7 @@ async function buscarPorNotificadorGC() {
         div.innerHTML = `
             <div class="result-header">
                 <span class="result-number">${formatarNumeroGC(item.numero)}</span>
-                <span class="status status-${(item.status || 'aberto').toLowerCase().replace(/\s+/g, '')}">${item.status || 'Aberto'}</span>
+                <span class="status status-${classeStatusBadge(item.status)}">${item.status || 'Aberto'}</span>
             </div>
             <div class="result-details">
                 <div><strong>Data:</strong> ${dataFormatada}</div>
@@ -6479,6 +6552,7 @@ function limparFiltrosGC() {
     atualizarSubAreasConsultaGC();
     const mes = document.getElementById("gcFiltroMes"); if (mes) mes.value = "";
     const ano = document.getElementById("gcFiltroAno"); if (ano) ano.value = "";
+    const fSt = document.getElementById("gcFiltroStatusConsulta"); if (fSt) fSt.value = "";
 }
 
 function verificarConclusaoGC() {
@@ -6682,6 +6756,7 @@ async function carregarFiltrosDataGC() {
         });
     });
 
+    popularSelectStatusDinamico(document.getElementById("gcFiltroStatusConsulta"), data);
     const nomesMeses = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
     const selMes = document.getElementById("gcResumoMes");
     if (selMes && selMes.options.length <= 1) {
@@ -6834,7 +6909,7 @@ function renderizarListaManutencaoGC() {
     container.innerHTML = "";
     lista.forEach(item => {
         const dataFormatada = item.data_hora ? new Date(item.data_hora).toLocaleString("pt-BR") : "-";
-        const statusClasse = (item.status || "aberto").toLowerCase().replace(/\s+/g, "");
+        const statusClasse = classeStatusBadge(item.status);
         const div = document.createElement("div");
         div.className = "maintenance-item";
         div.innerHTML = `
