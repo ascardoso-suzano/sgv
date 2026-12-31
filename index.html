@@ -4475,6 +4475,30 @@ async function registrarOcorrencia() {
     }
 
     try {
+        // 0. TRAVA DE DUPLICIDADE (JANELA DE 5 MINUTOS)
+        const limite5Min = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const { data: possiveisDuplicatas } = await supabaseClient
+            .from("ocorrencias")
+            .select("numero, data_hora, identificacao_tag, substancia")
+            .eq("matricula", matricula)
+            .eq("area", area)
+            .eq("local_vazamento", localVazamento)
+            .gte("data_hora", limite5Min);
+
+        if (possiveisDuplicatas && possiveisDuplicatas.length > 0) {
+            const tagNorm = (tag || "").trim().toLowerCase();
+            const subNorm = (substancia || "").trim().toLowerCase();
+            const dup = possiveisDuplicatas.find(item => {
+                const iTag = (item.identificacao_tag || "").trim().toLowerCase();
+                const iSub = (item.substancia || "").trim().toLowerCase();
+                return iTag === tagNorm && iSub === subNorm;
+            });
+            if (dup) {
+                alert(`Já existe uma ocorrência idêntica registrada nos últimos 5 minutos (nº ${dup.numero}). Verifique na tela de Consulta antes de registrar novamente.`);
+                return;
+            }
+        }
+
         // 1. AUTO-CADASTRO: Salva na tabela colaboradores se não existir
         const { data: colabExistente } = await supabaseClient
             .from("colaboradores")
@@ -6270,6 +6294,26 @@ async function registrarOcorrenciaGC() {
     }
 
     try {
+        // 0. TRAVA DE DUPLICIDADE (JANELA DE 5 MINUTOS)
+        const limite5MinGC = Date.now() - 5 * 60 * 1000;
+        const { data: existentesGC } = await listarRegistrosGC();
+        const tagNormGC = (tag || "").trim().toLowerCase();
+        const dupGC = (existentesGC || []).find(item => {
+            if (!item.data_hora) return false;
+            const dtMs = new Date(item.data_hora).getTime();
+            if (isNaN(dtMs) || dtMs < limite5MinGC) return false;
+            return (
+                String(item.matricula || "").trim() === matricula &&
+                String(item.area || "").trim() === area &&
+                String(item.local_vazamento || "").trim() === localVazamento &&
+                String(item.identificacao_tag || "").trim().toLowerCase() === tagNormGC
+            );
+        });
+        if (dupGC) {
+            alert(`Já existe um apontamento idêntico registrado nos últimos 5 minutos (${formatarNumeroGC(dupGC.numero)}). Verifique na tela de Consulta antes de registrar novamente.`);
+            return;
+        }
+
         // Auto-cadastro na tabela compartilhada colaboradores
         const { data: colabExistente } = await supabaseClient
             .from("colaboradores")
