@@ -3056,6 +3056,7 @@ Filtrar histórico
 <div class="buttons">
 <button type="button" class="btn-primary" onclick="buscarPorNotificadorGC()">Pesquisar</button>
 <button type="button" class="btn-secondary" onclick="limparFiltrosGC()">Limpar filtros</button>
+<button type="button" class="btn-primary" style="background:#fdf2f2; color:#9b2226; border:1px solid #f5c2c7;" onclick="buscarPorNotificadorGC('maior_tempo')">⏱️ Maior Tempo Aberto</button>
 </div>
 </div>
 
@@ -3127,6 +3128,10 @@ Filtrar histórico
 <div class="info-item">
 <div class="info-label">Status Atual</div>
 <div class="info-value" id="gcConsultaStatus">-</div>
+</div>
+<div class="info-item" id="gcConsultaTempoBox" style="background:#fdf2f2; border:1px solid #f5c2c7;">
+<div class="info-label" id="gcConsultaTempoLabel" style="color:#9b2226;">Tempo em aberto</div>
+<div class="info-value" id="gcConsultaTempoValor" style="color:#9b2226;">-</div>
 </div>
 </div>
 
@@ -4302,6 +4307,23 @@ function comprimirImagemArquivo(input, callback) {
         img.src = rawResult;
     };
     reader.readAsDataURL(file);
+}
+
+
+function calcularTempoAbertoGC(item) {
+    const dataBase = item ? (item.data_retroativa || item.data_hora) : null;
+    const inicio = dataBase ? new Date(dataBase) : new Date();
+    const st = (item && item.status ? item.status : "Aberto").trim();
+    const encerrada = (st === "Concluído" || st === "Cancelado");
+    const fim = (encerrada && item.atualizado_em) ? new Date(item.atualizado_em) : new Date();
+    const diffMs = Math.max(0, fim.getTime() - inicio.getTime());
+    const horas = diffMs / (1000 * 60 * 60);
+    return {
+        horas,
+        encerrada,
+        tempoFormatado: formatarTempoDecorrido(horas),
+        rotulo: encerrada ? "Duração total" : "Em aberto há"
+    };
 }
 
 function calcularDiasEmAberto(item) {
@@ -6431,7 +6453,7 @@ function atualizarSubAreasConsultaGC() {
     }
 }
 
-async function buscarPorNotificadorGC() {
+async function buscarPorNotificadorGC(ordenacao = 'recentes') {
     const matricula = document.getElementById("gcFiltroMatricula").value.trim().toLowerCase();
     const nome = document.getElementById("gcFiltroNome").value.trim().toLowerCase();
     const setor = document.getElementById("gcFiltroConsultaArea").value;
@@ -6464,9 +6486,13 @@ async function buscarPorNotificadorGC() {
         return;
     }
 
+    if (ordenacao === "maior_tempo") {
+        resultados.sort((a, b) => calcularTempoAbertoGC(b).horas - calcularTempoAbertoGC(a).horas);
+    }
+
     resultadosNotificadorCacheGC = resultados;
     boxResultados.classList.remove("hidden");
-    qtdResultados.textContent = `${resultados.length} apontamento(s) encontrado(s):`;
+    qtdResultados.textContent = `${resultados.length} apontamento(s) encontrado(s)${ordenacao === 'maior_tempo' ? ' — ordenados por Maior Tempo Aberto' : ''}:`;
 
     resultados.forEach(item => {
         const dataFormatada = item.data_hora ? new Date(item.data_hora).toLocaleString("pt-BR") : "-";
@@ -6489,6 +6515,9 @@ async function buscarPorNotificadorGC() {
                 <span class="risk-badge ${classeRiscoGC(item.criticidade)}">Risco: ${item.criticidade || '-'}</span>
                 <span class="risk-badge" style="background:${item.area_isolada === 'Sim' ? '#dcfce7' : '#fee2e2'}; color:${item.area_isolada === 'Sim' ? '#166534' : '#991b1b'};">
                     ${item.area_isolada === 'Sim' ? '✓ Local Isolado' : '⚠️ Não Isolado'}
+                </span>
+                <span class="financial-tag ${calcularTempoAbertoGC(item).encerrada ? 'measured' : ''}" style="margin-top:0;">
+                    ⏱️ ${calcularTempoAbertoGC(item).rotulo}: ${calcularTempoAbertoGC(item).tempoFormatado}
                 </span>
             </div>
             <button type="button" class="btn-secondary" style="font-size:12px;padding:6px 10px;" onclick="abrirDetalhePorNumeroGC(${item.numero})">Ver Detalhes</button>
@@ -6520,6 +6549,18 @@ function preencherDadosConsultaGC(dados) {
     document.getElementById("gcConsultaTipo").textContent = dados.tipo_anomalia || "-";
     document.getElementById("gcConsultaCriticidade").innerHTML = `<span class="risk-badge ${classeRiscoGC(dados.criticidade)}">${dados.criticidade || "-"}</span>`;
     document.getElementById("gcConsultaStatus").textContent = dados.status || "-";
+    const tempoGC = calcularTempoAbertoGC(dados);
+    const elTempoLabelGC = document.getElementById("gcConsultaTempoLabel");
+    const elTempoValorGC = document.getElementById("gcConsultaTempoValor");
+    const elTempoBoxGC = document.getElementById("gcConsultaTempoBox");
+    if (elTempoLabelGC) elTempoLabelGC.textContent = tempoGC.encerrada ? "Duração total" : "Tempo em aberto";
+    if (elTempoValorGC) elTempoValorGC.textContent = tempoGC.tempoFormatado;
+    if (elTempoBoxGC) {
+        elTempoBoxGC.style.background = tempoGC.encerrada ? "#eef4f9" : "#fdf2f2";
+        elTempoBoxGC.style.borderColor = tempoGC.encerrada ? "#c9d9e8" : "#f5c2c7";
+        if (elTempoLabelGC) elTempoLabelGC.style.color = tempoGC.encerrada ? "#1f4e79" : "#9b2226";
+        if (elTempoValorGC) elTempoValorGC.style.color = tempoGC.encerrada ? "#1f4e79" : "#9b2226";
+    }
 
     const bannerIso = document.getElementById("gcConsultaIsolamentoBanner");
     const textoIso = document.getElementById("gcConsultaIsolamentoTexto");
@@ -6998,6 +7039,9 @@ function renderizarListaManutencaoGC() {
                 <span class="risk-badge ${classeRiscoGC(item.criticidade)}">Risco: ${item.criticidade || "-"}</span>
                 <span class="risk-badge" style="background:${item.area_isolada === 'Sim' ? '#dcfce7' : '#fee2e2'}; color:${item.area_isolada === 'Sim' ? '#166534' : '#991b1b'};">
                     ${item.area_isolada === 'Sim' ? '✓ Isolado' : '⚠️ Sem Isolamento'}
+                </span>
+                <span class="financial-tag ${calcularTempoAbertoGC(item).encerrada ? 'measured' : ''}" style="margin-top:0;">
+                    ⏱️ ${calcularTempoAbertoGC(item).rotulo}: ${calcularTempoAbertoGC(item).tempoFormatado}
                 </span>
             </div>
             ${item.observacao ? `<div style="font-size:13px; color:#555; margin-bottom:8px;"><strong>Observação:</strong> ${item.observacao}</div>` : ""}
