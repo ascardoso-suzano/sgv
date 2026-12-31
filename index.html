@@ -1557,6 +1557,7 @@ placeholder="Descreva alguma informação relevante sobre a ocorrência."></text
 <div class="buttons">
 
 <button
+id="btnRegistrarOcorrencia"
 type="button"
 class="btn-primary"
 onclick="registrarOcorrencia()">
@@ -2956,7 +2957,7 @@ Filtrar histórico
 </div>
 
 <div class="buttons">
-<button type="button" class="btn-primary" style="background:#b45309;" onclick="registrarOcorrenciaGC()">Registrar Apontamento</button>
+<button id="gcBtnRegistrarOcorrencia" type="button" class="btn-primary" style="background:#b45309;" onclick="registrarOcorrenciaGC()">Registrar Apontamento</button>
 <button type="button" class="btn-secondary" onclick="mostrarTelaGC('gc_home')">Voltar</button>
 </div>
 
@@ -4466,6 +4467,13 @@ async function registrarOcorrencia() {
         return;
     }
 
+    const btnRegistrar = document.getElementById("btnRegistrarOcorrencia");
+    if (btnRegistrar && btnRegistrar.disabled) return;
+    if (btnRegistrar) {
+        btnRegistrar.disabled = true;
+        btnRegistrar.textContent = "Salvando...";
+    }
+
     try {
         // 1. AUTO-CADASTRO: Salva na tabela colaboradores se não existir
         const { data: colabExistente } = await supabaseClient
@@ -4548,6 +4556,11 @@ async function registrarOcorrencia() {
     } catch (errGeral) {
         console.error("Erro inesperado:", errGeral);
         alert("Ocorreu uma falha inesperada: " + errGeral.message);
+    } finally {
+        if (btnRegistrar) {
+            btnRegistrar.disabled = false;
+            btnRegistrar.textContent = "Registrar Ocorrência";
+        }
     }
 }
 
@@ -6249,6 +6262,13 @@ async function registrarOcorrenciaGC() {
         return;
     }
 
+    const btnRegistrarGC = document.getElementById("gcBtnRegistrarOcorrencia");
+    if (btnRegistrarGC && btnRegistrarGC.disabled) return;
+    if (btnRegistrarGC) {
+        btnRegistrarGC.disabled = true;
+        btnRegistrarGC.textContent = "Salvando...";
+    }
+
     try {
         // Auto-cadastro na tabela compartilhada colaboradores
         const { data: colabExistente } = await supabaseClient
@@ -6315,6 +6335,11 @@ async function registrarOcorrenciaGC() {
     } catch (err) {
         console.error("Erro ao registrar Grades e Canaletas:", err);
         alert("Falha inesperada: " + err.message);
+    } finally {
+        if (btnRegistrarGC) {
+            btnRegistrarGC.disabled = false;
+            btnRegistrarGC.textContent = "Registrar Apontamento";
+        }
     }
 }
 
